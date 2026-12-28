@@ -1,22 +1,16 @@
 # Dharun Prakash Raju — Cybersecurity Portfolio
 
-Cybersecurity Analyst | SOC Operations | SIEM & Incident Response
+Cybersecurity Analyst | SOC Operations | SIEM, Incident Response & Vulnerability Management
 
-Welcome to my cybersecurity portfolio. The SOC project materials are organized in the folder below.
+This portfolio presents technical learning projects and written assessments relevant to security operations and vulnerability management.
 
-## Featured project
+## Featured projects
 
-[Microsoft Sentinel SOC Portfolio](./cybersecurity-soc-portfolio/)
+### [SOC Detection & Incident Response Portfolio](./cybersecurity-soc-portfolio/)
+Includes Microsoft Sentinel lab architecture, KQL hunting/detection examples, investigation methodology, triage playbook and reusable incident report template. KQL examples require validation in an authorized workspace and are not represented as production-tested.
 
-Includes:
-- Sentinel SOC lab architecture and investigation workflow
-- KQL hunting and detection examples
-- SOC investigation report template
-- Detection engineering notes and validation guidance
-
-## Important scope and validation statement
-
-The published KQL files are starter examples and require schema validation and execution in an authorized Microsoft Sentinel workspace. The documentation does not claim that the queries have been deployed or that they detected real incidents. Any illustrative case studies are clearly labelled as illustrative. No employer or client data is included.
+### [Vulnerability Management Assessment](./cybersecurity-soc-portfolio/Vulnerability_Management_Assessment_Project.md)
+A completed written assessment based on a sample IT environment, covering five sample findings, CVSS review, impact × likelihood risk prioritization, remediation owners and target timelines, Nessus/Qualys/Rapid7 comparison and verification planning. This is a report/analysis exercise, not a claim of live scanner execution or completed remediation.
 
 ## Contact
 
