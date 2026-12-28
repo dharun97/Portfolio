@@ -1,0 +1,78 @@
+// Microsoft Sentinel / Microsoft Defender hunting query examples
+// These are portfolio lab examples. Validate table availability and field names in your workspace.
+
+// 1) Password-spray pattern: one source IP attempts sign-ins against multiple accounts.
+// Data source: Microsoft Entra ID sign-in logs -> SigninLogs
+SigninLogs
+| where TimeGenerated > ago(1d)
+| where ResultType != "0"
+| summarize
+    FailedAttempts = count(),
+    TargetedAccounts = dcount(UserPrincipalName),
+    Accounts = make_set(UserPrincipalName, 20)
+    by IPAddress, bin(TimeGenerated, 15m)
+| where TargetedAccounts >= 5 and FailedAttempts >= 10
+| order by TargetedAccounts desc, FailedAttempts desc
+
+// 2) Failed sign-in followed by successful sign-in for the same account and IP.
+// Data source: Microsoft Entra ID sign-in logs -> SigninLogs
+let lookback = 24h;
+let failures =
+    SigninLogs
+    | where TimeGenerated > ago(lookback)
+    | where ResultType != "0"
+    | summarize FirstFailure=min(TimeGenerated), LastFailure=max(TimeGenerated), FailureCount=count()
+        by UserPrincipalName, IPAddress;
+let successes =
+    SigninLogs
+    | where TimeGenerated > ago(lookback)
+    | where ResultType == "0"
+    | project UserPrincipalName, IPAddress, SuccessTime=TimeGenerated, AppDisplayName, Location;
+failures
+| join kind=inner successes on UserPrincipalName, IPAddress
+| where SuccessTime between (LastFailure .. LastFailure + 2h)
+| project UserPrincipalName, IPAddress, FailureCount, FirstFailure, LastFailure, SuccessTime, AppDisplayName, Location
+| order by SuccessTime desc
+
+// 3) Suspicious PowerShell command-line patterns.
+// Data source: Microsoft Defender for Endpoint -> DeviceProcessEvents
+DeviceProcessEvents
+| where Timestamp > ago(7d)
+| where FileName in~ ("powershell.exe", "pwsh.exe")
+| where ProcessCommandLine has_any ("-enc", "-encodedcommand", "FromBase64String", "DownloadString", "IEX", "Invoke-Expression")
+| project Timestamp, DeviceName, AccountName, InitiatingProcessAccountName,
+          FileName, ProcessCommandLine, InitiatingProcessFileName, SHA256
+| order by Timestamp desc
+
+// 4) Cross-table identity-to-endpoint pivot: recent risky sign-ins and endpoint process activity
+// for the same account. Data sources: SigninLogs + DeviceProcessEvents.
+// This is a lead for analyst review, not proof that the sign-in caused the process.
+let risky_signins =
+    SigninLogs
+    | where TimeGenerated > ago(24h)
+    | where RiskLevelDuringSignIn in ("medium", "high")
+        or RiskLevelAggregated in ("medium", "high")
+    | project SigninTime=TimeGenerated, UserPrincipalName, IPAddress, RiskLevelDuringSignIn,
+              RiskLevelAggregated, AppDisplayName;
+let endpoint_activity =
+    DeviceProcessEvents
+    | where Timestamp > ago(24h)
+    | project ProcessTime=Timestamp, AccountUpn, DeviceName, FileName, ProcessCommandLine,
+              InitiatingProcessFileName;
+risky_signins
+| join kind=inner endpoint_activity on $left.UserPrincipalName == $right.AccountUpn
+| where ProcessTime between (SigninTime .. SigninTime + 2h)
+| project SigninTime, ProcessTime, UserPrincipalName, IPAddress, DeviceName,
+          RiskLevelDuringSignIn, RiskLevelAggregated, AppDisplayName,
+          FileName, ProcessCommandLine, InitiatingProcessFileName
+| order by SigninTime desc
+
+// 5) Windows account lockout / failed logon review.
+// Data source: Windows Security Events collected into Microsoft Sentinel -> SecurityEvent
+SecurityEvent
+| where TimeGenerated > ago(1d)
+| where EventID in (4625, 4740)
+| summarize EventCount=count(), FirstSeen=min(TimeGenerated), LastSeen=max(TimeGenerated),
+            TargetAccounts=make_set(TargetAccount, 20)
+    by Computer, EventID, IpAddress
+| order by EventCount desc
